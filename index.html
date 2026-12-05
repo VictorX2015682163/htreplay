@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101412"><title>航天复盘 · 航天基地</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='5' fill='%23b6f45a'/%3E%3Cpath d='M6 31 20 5l14 26-14-8z' fill='%23101412'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
+<header class="topbar">
+ <a class="brand" href="./" aria-label="航天复盘首页"><svg viewBox="0 0 43 40" aria-hidden="true"><path fill="currentColor" d="M20 2 3 34l10-5L24 9zM25.5 11 18 25l6.5-3.5L31 31l10 5zM15.8 30.5l-3.4 6.1L23.5 31l4.4 1.8-4.4-7z"/></svg><span><strong>航天复盘</strong><small>REPLAY STUDIO</small></span></a>
+ <nav aria-label="主导航"><button id="navMap" class="navitem active" aria-current="page"><i data-icon="map"></i>战术地图</button><button id="navStudio" class="navitem"><i data-icon="layers"></i>复盘工作台</button><button id="navArmory" class="navitem"><i data-icon="knife"></i>刀具库</button></nav>
+ <div class="top-actions"><span class="local"><b></b> 本地训练</span><span class="top-div"></span><button id="helpBtn" class="icon-button" title="操作指南" aria-label="操作指南"><i data-icon="help"></i></button><button id="fullscreen" class="icon-button" title="全屏" aria-label="全屏"><i data-icon="maximize"></i></button></div>
+</header>
+<main class="workspace">
+ <div class="page-title"><div><div class="eyebrow"><b></b> OPERATIONS <em>/</em> SPACE CITY</div><h1>航天基地 <span>SPACE CITY</span></h1></div><div class="mode"><i data-icon="radio"></i>自由跑图</div></div>
+ <div class="columns">
+  <section class="map-panel framed">
+   <div class="map-bar"><div class="section-label"><i data-icon="map"></i><strong>战术地图</strong><span class="en">TACTICAL MAP</span></div><button class="layer-button" id="layerBtn" aria-expanded="false"><i data-icon="layers"></i>图层<i data-icon="chevronDown"></i></button></div>
+   <div id="mapViewport" aria-label="航天基地全图，可以拖动和缩放">
+    <canvas id="atlas" tabindex="0" aria-label="战术地图，方向键平移，加减键缩放"></canvas><div id="markerLayer"></div>
+    <div class="north"><span>N</span><svg viewBox="0 0 18 24"><path d="M9 2 16 21 9 15 2 21Z" fill="#dae3d9"/><path d="M9 2v13l7 6z" fill="#6f7f72"/></svg></div>
+    <div class="map-tools"><button id="zoomIn" class="map-tool" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="zoomOut" class="map-tool" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button><button id="recenter" class="map-tool" title="重置视图" aria-label="重置视图"><i data-icon="crosshair"></i></button></div>
+    <div class="legend"><span class="legend-title">图例 <small>LEGEND</small></span><span><b class="legend-spawn"></b>出生点</span><span><b class="legend-zip"></b>滑索</span><span><b class="legend-ladder"></b>梯子</span></div>
+    <div class="map-scale"><span id="scaleText">100 m</span><b id="scaleLine"></b></div>
+    <div id="layerMenu" class="popup" hidden><label><input type="checkbox" data-layer="zones" checked>区域名称</label><label><input type="checkbox" data-layer="spawns" checked>出生点</label><label><input type="checkbox" data-layer="routes" checked>滑索与梯子</label><label><input type="checkbox" data-layer="grid" checked>坐标网格</label></div>
+   </div><div class="map-bottom"><span><i data-icon="mouse"></i>拖动平移 <span class="dotsep">·</span> 滚轮缩放</span><span class="coords" id="coords">X — &nbsp; Y —</span></div>
+  </section>
+  <aside class="sidebar">
+   <section class="gear-card framed"><div class="card-heading"><span class="section-label"><i data-icon="knife"></i><strong>当前刀具</strong></span><button id="openGear" class="text-btn">刀具库<i data-icon="arrowUpRight"></i></button></div>
+    <div class="weapon-stage" id="stage"><span class="stage-cross tl">+</span><span class="stage-cross br">+</span><div class="weapon-circles"></div><img id="knifePreview" alt="" draggable="false"><span id="weaponCount" class="weapon-count">01 / 16</span></div>
+    <div class="weapon-name"><div><small id="knifeEnglish">POLARIS</small><strong id="knifeName">北极星</strong></div><div class="stepper"><button id="prevKnife" aria-label="上一把刀"><i data-icon="chevronLeft"></i></button><button id="nextKnife" aria-label="下一把刀"><i data-icon="chevronRight"></i></button></div></div>
+   </section>
+   <section class="deploy-card framed"><div class="card-heading"><span class="section-label"><i data-icon="target"></i><strong>跑图部署</strong></span><span class="en">DEPLOYMENT</span></div>
+    <div class="deploy-inner"><label for="spawnBtn">出发位置</label><button id="spawnBtn" class="spawn-choice" aria-expanded="false"><i data-icon="spawn"></i><span id="spawnName">宿舍区北侧</span><i data-icon="chevronDown"></i></button>
+    <div class="start-wrap"><button id="start"><i data-icon="play"></i><span>开始跑图</span><i class="end-arrow" data-icon="longArrow"></i></button></div></div>
+    <div id="spawnMenu" class="popup spawn-menu" hidden></div>
+   </section>
+   <section class="controls-card framed"><div class="card-heading"><span class="section-label"><i data-icon="keyboard"></i><strong>操作指南</strong></span><button class="text-btn" id="allControls">全部<i data-icon="arrowUpRight"></i></button></div><div class="quick-controls"><span>移动</span><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><span>冲刺 / 跳跃</span><div><kbd>Shift</kbd><kbd>Space</kbd></div><span>检视刀具</span><div><kbd>G</kbd></div></div></section>
+  </aside>
+ </div>
+</main>
+<footer class="site-footer"><span><b></b> 系统就绪</span><span>航天基地 <em>/</em> SPACE CITY</span></footer>
+<div id="overlay" class="overlay" hidden><section class="dialog framed" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><div class="dialog-top"><div><span class="eyebrow" id="dialogEn"></span><h2 id="dialogTitle"></h2></div><button id="closeOverlay" class="icon-button" aria-label="关闭"><i data-icon="x"></i></button></div><div id="dialogContent"></div></section></div>
+<section id="playScreen" hidden aria-label="第一人称跑图"><canvas id="gameCanvas" tabindex="-1"></canvas>
+ <span id="fps" aria-label="当前帧率">— FPS</span>
+ <div class="hud-top"><div class="hud-location"><span class="eyebrow">SPACE CITY</span><strong id="hudLocation">航天基地</strong></div><div class="hud-compass" id="compass"></div><button class="hud-button" id="tacBtn" title="打开战术地图"><i data-icon="map"></i>战术地图 <kbd>M</kbd></button></div>
+ <button id="miniMap" title="打开战术地图"><canvas id="mini"></canvas></button><div id="crosshair"></div><div id="rideHint" hidden></div><div class="hud-bottom"><span><b></b><span id="moveState">自由跑图</span></span><span id="hudKnife"></span></div>
+ <div class="touch" id="touchControls"><div id="joy" aria-label="移动摇杆"><span></span></div><div class="touch-keys"><button id="touchUse">互动</button><button id="touchInspect">检视</button><button id="touchSwing">挥刀</button><button id="touchSprint">冲刺</button><button id="touchCrouch">蹲下</button><button id="touchProne">卧倒</button><button id="touchJump">跳跃</button></div></div>
+</section>
+<div class="loading" id="loading" hidden role="status"><div><i data-icon="radio"></i><h2>正在载入航天基地</h2><span>准备场景与装备…</span><b></b></div></div><div id="toast" aria-live="polite" hidden></div>
+<script type="module" src="./main.js"></script>
+</body></html>
