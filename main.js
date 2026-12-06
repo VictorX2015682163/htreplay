@@ -109,7 +109,7 @@ let studio=null;
 function loadProgress(progress) {
  const label=$('loadingText'),meter=$('loadingMeter');
  if(progress.stage==='download'){
-   const mb=n=>(n/1024/1024).toFixed(1);
+   const mb=n=>(n/1000000).toFixed(1);
    label.textContent=progress.total ? '地图资源 '+mb(progress.loaded)+' / '+mb(progress.total)+' MB'+(progress.retrying?' · 正在重试连接':'') : '正在下载地图资源…';
    if(progress.total){meter.max=progress.total;meter.value=Math.min(progress.loaded,progress.total);}
    else meter.removeAttribute('value');
@@ -120,7 +120,7 @@ function loadProgress(progress) {
  }
 }
 async function ensureSession(){
-  if(!session){$('loading').hidden=false;loadProgress({stage:'prepare'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const {createSession}=await import('./scene.js');
+  if(!session){$('loading').hidden=false;loadProgress({stage:'prepare'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const {createSession}=await import('./scene.js?v=range');
    session=await createSession({canvas:$('gameCanvas'),initialKnife:knifeCatalog[knifeIndex].id,initialArms:selectedArms||null,onPause:()=>studio?.active?studio.onUnlock():pause(),onHud:updateHud,onFps:updateFps,onProgress:loadProgress,onError:message=>{if(studio?.active)studio.exit();else pause();toast(message)}})}
 }
 $('navStudio').onclick=async()=>{

@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 
-import {createWorldDownloader} from './world-download.js';
+import {createWorldDownloader} from './world-download.js?v=range';
 import {loadScenery} from './scenery.js';
 import {loadSurfaceMaterial, readSurfaceAttributes} from './surface-material.js';
 

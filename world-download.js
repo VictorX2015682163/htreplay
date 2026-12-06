@@ -3,6 +3,7 @@
 const root = new URL('./assets/world/', import.meta.url);
 const CACHE_NAME = 'htreplay-world-parts-v1';
 const PART_TIMEOUT = 30000;
+const RANGE_SIZE = 512 * 1024;
 const CONCURRENCY = 6;
 
 export async function createWorldDownloader(onProgress = () => {}) {
@@ -51,49 +52,67 @@ export async function createWorldDownloader(onProgress = () => {}) {
         return data;
       }
     }
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const data = new Uint8Array(part.size);
+    let offset = 0;
+    let failures = 0;
+    while (offset < data.length) {
       const controller = new AbortController();
       let timer;
       function resetTimer() {
         clearTimeout(timer);
         timer = setTimeout(() => controller.abort(), PART_TIMEOUT);
       }
-      let isRetry = attempt > 0;
+      const isRetry = failures > 0;
       if (isRetry) retrying++;
+      let start = offset;
+      let end = Math.min(start + RANGE_SIZE, data.length) - 1;
       try {
-        progress.set(part.file, 0);
-        report(true);
+        if (isRetry) report(true);
         resetTimer();
-        const response = await fetch(url, {signal: controller.signal});
+        const response = await fetch(url, {
+          headers: {Range: 'bytes=' + start + '-' + end},
+          signal: controller.signal
+        });
         if (!response.ok) throw new Error('HTTP ' + response.status);
-        const data = new Uint8Array(part.size);
+        if (response.status === 200) {
+          // Hosts without byte-range support can still serve the full part.
+          start = offset = 0;
+          end = data.length - 1;
+          progress.set(part.file, offset);
+        } else if (response.status !== 206 ||
+                   response.headers.get('Content-Range') !== 'bytes ' + start + '-' + end + '/' + data.length) {
+          throw new Error('地图分段范围异常');
+        }
         const reader = response.body.getReader();
-        let offset = 0;
         while (true) {
           const {done,value} = await reader.read();
           if (done) break;
           resetTimer();
-          if (offset + value.length > data.length) throw new Error('资源长度异常');
+          if (offset + value.length > end + 1) throw new Error('资源长度异常');
           data.set(value, offset);
           offset += value.length;
           progress.set(part.file, offset);
           report();
         }
-        if (offset !== data.length) throw new Error('资源下载不完整');
-        completed++;
-        report(true);
-        // Do not wait for disk writes before returning game data.
-        cache?.put(url, new Response(data)).catch(() => {});
-        return data;
+        if (offset !== end + 1) throw new Error('资源下载不完整');
+        failures = 0;
       } catch (error) {
-        if (attempt === 2) throw new Error('地图分段下载失败，请检查网络后重试。(' + part.file.split('/').pop() + ')');
+        // Retain received bytes so an interrupted response resumes at its last byte.
+        if (offset === end + 1) offset = start;
+        progress.set(part.file, offset);
+        failures = offset > start ? 1 : failures + 1;
+        if (failures >= 3) throw new Error('地图分段下载失败，请检查网络后重试。(' + part.file.split('/').pop() + ')', {cause: error});
       } finally {
         clearTimeout(timer);
         controller.abort();
         if (isRetry) retrying--;
       }
-      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+      if (failures) await new Promise(resolve => setTimeout(resolve, 400 * failures));
     }
+    completed++;
+    report(true);
+    cache?.put(url, new Response(data)).catch(() => {});
+    return data;
   }
   return {
     async read(name) {
