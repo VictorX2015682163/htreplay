@@ -1,15 +1,22 @@
 import * as THREE from './vendor/three.module.js';
-import {loadTextureWithRetry} from './texture-download.js';
-
-const directory = new URL('./assets/world/surfaces/', import.meta.url);
 // Both original Space Center water materials use the black Default_BrushMap
 // in this atlas slot. Their visible detail comes from the separate ripple map.
 export const WATER_SURFACE = 1;
 
-export async function loadSurfaceMaterial(layout, layers) {
+export async function loadSurfaceMaterial(layout, layers, downloader) {
   const loader = new THREE.TextureLoader();
+  async function loadTexture(name) {
+    const data = await downloader.read('surfaces/' + name);
+    const type = name.endsWith('.png') ? 'image/png' : 'image/webp';
+    const url = URL.createObjectURL(data.slice(0, data.size, type));
+    try {
+      return await loader.loadAsync(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
   const [atlasA, atlasB, control, ripples, paintedMetal] = await Promise.all(
-    [...layout.pages, 'ground-control.png', 'water-ripples.png', 'painted-metal.webp'].map(name => loadTextureWithRetry(loader, new URL(name, directory).href))
+    [...layout.pages, 'ground-control.png', 'water-ripples.png', 'painted-metal.webp'].map(loadTexture)
   );
   for (const map of [atlasA, atlasB]) {
     map.flipY = false;

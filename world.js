@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.js';
 
-import {createWorldDownloader} from './world-download.js?v=range';
+import {createWorldDownloader} from './world-download.js?v=surfaces';
 import {loadScenery} from './scenery.js';
-import {loadSurfaceMaterial, readSurfaceAttributes} from './surface-material.js';
+import {loadSurfaceMaterial, readSurfaceAttributes} from './surface-material.js?v=surfaces';
 
 const CELL = 80;
 const SAMPLE = 4;
@@ -45,7 +45,7 @@ export async function loadWorld(scene, onProgress = () => {}) {
     scene ? loadGeometry('surfaces/distant-uv.bin.gz') : null,
     scene ? Promise.all(['surfaces.json','ground-layers.json'].map(name =>
       fetchAsset('surfaces/' + name).then(r => r.json())
-    )).then(([layout,layers]) => loadSurfaceMaterial(layout,layers)) : null,
+    )).then(([layout,layers]) => loadSurfaceMaterial(layout,layers,downloader)) : null,
     fetchAsset('props.json').then(r => r.json()),
     loadGeometry('props.bin.gz')
   ]);

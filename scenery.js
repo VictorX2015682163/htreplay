@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import {loadTextureWithRetry} from './texture-download.js';
-import {WATER_SURFACE} from './surface-material.js';
+import {WATER_SURFACE} from './surface-material.js?v=surfaces';
 
 const directory = new URL('./assets/world/scenery/', import.meta.url);
 

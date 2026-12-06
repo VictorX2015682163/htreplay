@@ -8,7 +8,7 @@ const CONCURRENCY = 6;
 
 export async function createWorldDownloader(onProgress = () => {}) {
   const local = root.protocol === 'file:' || ['localhost','127.0.0.1','[::1]'].includes(root.hostname);
-  const manifest = local ? null : await fetch(new URL('pack-parts.json', root), {signal: AbortSignal.timeout(15000)}).then(response => {
+  const manifest = local ? null : await fetch(new URL('pack-parts.json?v=surfaces', root), {signal: AbortSignal.timeout(15000)}).then(response => {
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('地图资源清单加载失败');
     return response.json();
@@ -71,6 +71,7 @@ export async function createWorldDownloader(onProgress = () => {}) {
         resetTimer();
         const response = await fetch(url, {
           headers: {Range: 'bytes=' + start + '-' + end},
+          cache: isRetry ? 'reload' : 'default',
           signal: controller.signal
         });
         if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -101,7 +102,7 @@ export async function createWorldDownloader(onProgress = () => {}) {
         if (offset === end + 1) offset = start;
         progress.set(part.file, offset);
         failures = offset > start ? 1 : failures + 1;
-        if (failures >= 3) throw new Error('地图分段下载失败，请检查网络后重试。(' + part.file.split('/').pop() + ')', {cause: error});
+        if (failures >= 4) throw new Error('地图分段下载失败，请检查网络后重试。(' + part.file.split('/').pop() + ')', {cause: error});
       } finally {
         clearTimeout(timer);
         controller.abort();
