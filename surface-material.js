@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three.module.js';
+import {loadTextureWithRetry} from './texture-download.js';
 
 const directory = new URL('./assets/world/surfaces/', import.meta.url);
 // Both original Space Center water materials use the black Default_BrushMap
@@ -7,8 +8,8 @@ export const WATER_SURFACE = 1;
 
 export async function loadSurfaceMaterial(layout, layers) {
   const loader = new THREE.TextureLoader();
-  const [atlasA, atlasB, control, ripples] = await Promise.all(
-    [...layout.pages, 'ground-control.png', 'water-ripples.png'].map(name => loader.loadAsync(new URL(name, directory).href))
+  const [atlasA, atlasB, control, ripples, paintedMetal] = await Promise.all(
+    [...layout.pages, 'ground-control.png', 'water-ripples.png', 'painted-metal.webp'].map(name => loadTextureWithRetry(loader, new URL(name, directory).href))
   );
   for (const map of [atlasA, atlasB]) {
     map.flipY = false;
@@ -20,6 +21,10 @@ export async function loadSurfaceMaterial(layout, layers) {
   control.generateMipmaps = false;
   ripples.flipY = false;
   ripples.wrapS = ripples.wrapT = THREE.RepeatWrapping;
+  paintedMetal.flipY = false;
+  paintedMetal.colorSpace = THREE.SRGBColorSpace;
+  paintedMetal.wrapS = paintedMetal.wrapT = THREE.RepeatWrapping;
+  paintedMetal.anisotropy = 8;
 
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
   const waterTime = {value: 0};
@@ -28,7 +33,8 @@ export async function loadSurfaceMaterial(layout, layers) {
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       atlasA: {value: atlasA}, atlasB: {value: atlasB}, groundControl: {value: control},
-      waterRipples: {value: ripples}, waterTime, waterColor: {value: new THREE.Color(0x3d6e7c)}
+      waterRipples: {value: ripples}, waterTime, waterColor: {value: new THREE.Color(0x3d6e7c)},
+      paintedMetal: {value: paintedMetal}
     });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `
       #include <common>
@@ -36,6 +42,7 @@ export async function loadSurfaceMaterial(layout, layers) {
       attribute float surfaceId;
       varying vec2 modelUV;
       varying vec2 groundXZ;
+      varying float exposedMetal;
       flat varying float tileId;
     `).replace('#include <begin_vertex>', `
       #include <begin_vertex>
@@ -45,6 +52,7 @@ export async function loadSurfaceMaterial(layout, layers) {
         groundXZ = (instanceMatrix * vec4(position, 1.0)).xz;
       #endif
       tileId = surfaceId;
+      exposedMetal = clamp((surfaceId - 32768.0) / 255.0, 0.0, 1.0);
     `);
     const columns = layout.columns.toFixed(1);
     const stride = layout.tileSize + 2 * layout.border;
@@ -52,10 +60,12 @@ export async function loadSurfaceMaterial(layout, layers) {
       #include <common>
       uniform sampler2D atlasA, atlasB, groundControl;
       uniform sampler2D waterRipples;
+      uniform sampler2D paintedMetal;
       uniform float waterTime;
       uniform vec3 waterColor;
       varying vec2 modelUV;
       varying vec2 groundXZ;
+      varying float exposedMetal;
       flat varying float tileId;
       const float columns = ${columns};
       const float pagesize = columns * columns;
@@ -92,6 +102,10 @@ export async function loadSurfaceMaterial(layout, layers) {
         float facing = abs(dot(waterNormal, normalize(vViewPosition)));
         float reflection = pow(1. - clamp(facing, 0., 1.), 4.);
         diffuseColor.rgb *= mix(waterColor * (1. + .12 * waves.x), vec3(.37, .54, .62), reflection * .72);
+      } else if (tileId >= 32768.0 && tileId <= 33023.0) {
+        // The sentry box carries its paint colour and wear mask on the original mesh.
+        vec3 rust = textureGrad(paintedMetal, modelUV, modelDx, modelDy).rgb;
+        diffuseColor.rgb *= mix(vColor.rgb, rust, exposedMetal);
       } else if (tileId > 0.0) {
         vec4 surface = sampleSurface(tileId - 1.0, modelUV, modelDx, modelDy);
         if (surface.a < 0.5) discard;
@@ -102,7 +116,7 @@ export async function loadSurfaceMaterial(layout, layers) {
     `);
   };
   material.addEventListener('dispose', () => {
-    for (const map of [atlasA, atlasB, control, ripples]) map.dispose();
+    for (const map of [atlasA, atlasB, control, ripples, paintedMetal]) map.dispose();
   });
   return material;
 }

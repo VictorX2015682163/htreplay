@@ -20,3 +20,5 @@
 .gear-selectors select{font:inherit;color:#e5ede3;background:#222a24;border:1px solid #51604f;border-radius:3px;padding:7px 10px}
 #fps{position:absolute;top:max(56px,calc(env(safe-area-inset-top) + 42px));right:max(20px,env(safe-area-inset-right));padding:5px 8px;color:var(--lime);background:#111a16cb;border:1px solid #82977373;font:11px/1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 @media(max-width:700px){#fps{right:max(7px,env(safe-area-inset-right))}}
+
+#loadingMeter{width:100%;height:6px;accent-color:var(--lime);border:0;}#loadingText{min-height:32px;line-height:1.6}

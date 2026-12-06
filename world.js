@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 
+import {createWorldDownloader} from './world-download.js';
 import {loadScenery} from './scenery.js';
 import {loadSurfaceMaterial, readSurfaceAttributes} from './surface-material.js';
 
@@ -11,41 +12,44 @@ const bounds = { minX: -3020, maxX: 1012, minZ: -1498, maxZ: 2534 };
 
 
 async function fetchAsset(name) {
-  const response = await fetch(new URL('./assets/world/' + name, import.meta.url));
+  const response = await fetch(new URL('./assets/world/' + name, import.meta.url), {signal: AbortSignal.timeout(45000)});
   if (!response.ok) throw new Error('地图资源加载失败 (' + response.status + ')');
   return response;
 }
 
-async function geometryStream(name) {
-  let bytes = await (await fetchAsset(name)).arrayBuffer();
-  const signature = new Uint8Array(bytes, 0, 2);
-  if (signature[0] === 31 && signature[1] === 139) {
-    bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  }
+async function geometryStream(name, downloader) {
+  const compressed = await downloader.read(name);
+  const signature = new Uint8Array(await compressed.slice(0,2).arrayBuffer());
+  const bytes = signature[0] === 31 && signature[1] === 139
+    ? await new Response(compressed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    : await compressed.arrayBuffer();
   return { bytes, source: new DataView(bytes), offset: 0 };
 }
 
 // Each chunk contains original UE scene meshes placed in metre coordinates.
-export async function loadWorld(scene) {
+export async function loadWorld(scene, onProgress = () => {}) {
+  const downloader = await createWorldDownloader(onProgress);
+  const loadGeometry = name => geometryStream(name, downloader);
   const [manifest, distantManifest, full, distant, flights, joins, sceneryManifest, sceneryStream, detailsManifest, detailsStream, surfaces, distantSurfaces, nearMaterial, propManifest, propStream] = await Promise.all([
     fetchAsset('chunks.json').then(r => r.json()),
     fetchAsset('distant.json').then(r => r.json()),
-    geometryStream('facility.bin.gz'),
-    geometryStream('distant.bin.gz'),
+    loadGeometry('facility.bin.gz'),
+    loadGeometry('distant.bin.gz'),
     fetchAsset('stair-flights.json').then(r => r.json()),
     fetchAsset('ground-joins.json').then(r => r.json()),
     fetchAsset('scenery/scene.json').then(r => r.json()),
-    geometryStream('scenery/scene.bin.gz'),
+    loadGeometry('scenery/scene.bin.gz'),
     scene ? fetchAsset('scenery/details.json').then(r => r.json()) : [],
-    scene ? geometryStream('scenery/details.bin.gz') : {},
-    scene ? geometryStream('surfaces/surface-uv.bin.gz') : null,
-    scene ? geometryStream('surfaces/distant-uv.bin.gz') : null,
+    scene ? loadGeometry('scenery/details.bin.gz') : {},
+    scene ? loadGeometry('surfaces/surface-uv.bin.gz') : null,
+    scene ? loadGeometry('surfaces/distant-uv.bin.gz') : null,
     scene ? Promise.all(['surfaces.json','ground-layers.json'].map(name =>
       fetchAsset('surfaces/' + name).then(r => r.json())
     )).then(([layout,layers]) => loadSurfaceMaterial(layout,layers)) : null,
     fetchAsset('props.json').then(r => r.json()),
-    geometryStream('props.bin.gz')
+    loadGeometry('props.bin.gz')
   ]);
+  onProgress({stage: 'decode'});
   const group = new THREE.Group();
   group.name = '航天基地';
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
@@ -136,9 +140,10 @@ export async function loadWorld(scene) {
     chunks.push(chunk);
     indexCollider(chunk);
   }
+  onProgress({stage: 'scenery'});
   const [scenery, details, props] = await Promise.all([
     loadScenery(group, sceneryManifest, sceneryStream.bytes, indexCollider, Boolean(scene), nearMaterial),
-    loadScenery(group, {models:detailsManifest,bodies:[]}, detailsStream.bytes, indexCollider, Boolean(scene), nearMaterial),
+    loadScenery(group, {models:detailsManifest,bodies:[]}, detailsStream.bytes, indexCollider, Boolean(scene), nearMaterial, true),
     loadScenery(group, propManifest, propStream.bytes, indexCollider, Boolean(scene), nearMaterial)
   ]);
   scene?.add(group);
@@ -316,6 +321,6 @@ export async function loadWorld(scene) {
     nearMaterial?.dispose();
     material.dispose();collisionCache.clear();
   }
-  return {group, floorAt, blocked, contact, bounds, minY:-120, updateVisibility, dispose};
+  return {group, floorAt, blocked, contact, bounds, minY:-120, updateVisibility, dispose, textureRevision: () => details.textureRevision()};
 }
 export const createWorld = loadWorld;

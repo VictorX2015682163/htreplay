@@ -1,11 +1,64 @@
 import * as THREE from './vendor/three.module.js';
+import {loadTextureWithRetry} from './texture-download.js';
 import {WATER_SURFACE} from './surface-material.js';
 
 const directory = new URL('./assets/world/scenery/', import.meta.url);
 
-export async function loadScenery(group, manifest, bytes, indexCollider, render = true, surfaceMaterial = null) {
+export async function loadScenery(group, manifest, bytes, indexCollider, render = true, surfaceMaterial = null, deferTextures = false) {
   const geometries = [], meshes = [], materials = new Map(), textures = new Map();
   const textureLoader = new THREE.TextureLoader();
+  const deferred = new Map();
+  let disposed = false, textureRevision = 0;
+  const textureQueue = [];
+  let activeTextures = 0;
+  function pumpTextures() {
+    while (!disposed && activeTextures < 6 && textureQueue.length) {
+      activeTextures++;
+      textureQueue.shift()().finally(() => { activeTextures--; pumpTextures(); });
+    }
+  }
+  function requestTexture(file) {
+    if (!textures.has(file)) {
+      const task = new Promise((resolve, reject) => {
+        const load = async () => {
+          try {
+            const map = await loadTextureWithRetry(textureLoader, new URL(file,directory).href);
+            map.flipY = false;
+            map.colorSpace = THREE.SRGBColorSpace;
+            map.wrapS = map.wrapT = THREE.RepeatWrapping;
+            map.anisotropy = 4;
+            resolve(map);
+          } catch (error) {
+            reject(error);
+          }
+        };
+        textureQueue.push(load);
+        pumpTextures();
+      });
+      textures.set(file, task);
+      task.catch(() => {});
+    }
+    return textures.get(file);
+  }
+  function readyMaterials(items) {
+    if (!Array.isArray(items)) return true;
+    let ready = true;
+    for (const material of items) {
+      const pending = deferred.get(material);
+      if (!pending) continue;
+      ready = false;
+      if (pending.started) continue;
+      pending.started = true;
+      requestTexture(pending.file).then(map => {
+        if (disposed) return;
+        material.map = map;
+        material.needsUpdate = true;
+        deferred.delete(material);
+        textureRevision++;
+      }).catch(error => console.warn(error.message));
+    }
+    return ready;
+  }
   const floats = ([offset,length]) => new Float32Array(bytes,offset,length);
   function indices(model, range=model.f) {
     return new (model.p[1]/3 > 65535 ? Uint32Array : Uint16Array)(bytes,...range);
@@ -13,21 +66,13 @@ export async function loadScenery(group, manifest, bytes, indexCollider, render 
   async function getMaterial(section) {
     const key = JSON.stringify([section.map, section.color, Boolean(section.mask)]);
     if (!materials.has(key)) materials.set(key, (async () => {
-      let map = null;
-      if (section.map) {
-        if (!textures.has(section.map)) {
-          textures.set(section.map, textureLoader.loadAsync(new URL(section.map,directory).href));
-        }
-        map = await textures.get(section.map);
-        map.flipY = false;
-        map.colorSpace = THREE.SRGBColorSpace;
-        map.wrapS = map.wrapT = THREE.RepeatWrapping;
-        map.anisotropy = 4;
-      }
-      return new THREE.MeshLambertMaterial({
+      const map = section.map && !deferTextures ? await requestTexture(section.map) : null;
+      const material = new THREE.MeshLambertMaterial({
         map, color: section.color ?? 0xffffff, side: THREE.DoubleSide,
         alphaTest: section.mask ? 0.42 : 0, flatShading: true
       });
+      if (deferTextures && section.map) deferred.set(material, {file: section.map, started: false});
+      return material;
     })());
     return materials.get(key);
   }
@@ -87,6 +132,7 @@ export async function loadScenery(group, manifest, bytes, indexCollider, render 
       mesh.computeBoundingBox();
       mesh.computeBoundingSphere();
       mesh.matrixAutoUpdate = false;
+      mesh.visible = false;
       group.add(mesh);
       meshes.push({mesh,levels,distance:model.distance ?? Infinity,foliage:model.name.startsWith('SM_TR_')});
     }
@@ -126,11 +172,12 @@ export async function loadScenery(group, manifest, bytes, indexCollider, render 
     }
   }
   return {
+    textureRevision() { return textureRevision; },
     updateVisibility(position,distance,scale) {
       for (const {mesh,levels,distance:limit,foliage} of meshes) {
         const separation = mesh.boundingBox.distanceToPoint(position);
         const range = foliage ? Math.min(limit,480) : limit;
-        mesh.visible = separation < Math.min(distance,range*scale);
+        mesh.visible = separation < Math.min(distance,range*scale) && readyMaterials(mesh.material);
         if(mesh.visible && levels.length>1){
           const lod = separation < 50*scale ? 0 : separation < 150*scale ? 1 : 2;
           mesh.geometry = levels[Math.min(lod,levels.length-1)];
@@ -138,10 +185,11 @@ export async function loadScenery(group, manifest, bytes, indexCollider, render 
       }
     },
     dispose() {
+      disposed = true;
       for (const {mesh} of meshes) mesh.dispose();
       for (const geometry of geometries) geometry.dispose();
       for (const material of new Set(allMaterials.flat())) if (material !== surfaceMaterial) material.dispose();
-      for (const texture of textures.values()) texture.then(map => map.dispose());
+      for (const texture of textures.values()) texture.then(map => map.dispose()).catch(() => {});
     }
   };
 }

@@ -14,7 +14,7 @@ const renderLevels = [
  {scale:.48, distance:190, detailDistance:24, sceneryScale:.27}
 ];
 
-export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},initialKnife,initialArms=null}){
+export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},onProgress=()=>{},initialKnife,initialArms=null}){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,1,.045,1800);
  scene.add(camera);
@@ -35,9 +35,10 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},i
  scene.add(fill);
  const sun=new THREE.DirectionalLight(0xffedcf,2.05);sun.position.set(-360,540,-275);scene.add(sun);
  let world;
- try{world=await createWorld(scene)}catch(error){sky.geometry.dispose();sky.material.dispose();renderer.dispose();throw error}
- scene.add(await buildTraversalMeshes());
- const updateLocalLights=await loadLocalLights(scene);
+ try{world=await createWorld(scene,onProgress)}catch(error){sky.geometry.dispose();sky.material.dispose();renderer.dispose();throw error}
+ onProgress({stage:'equipment'});
+ const [traversalMeshes,updateLocalLights]=await Promise.all([buildTraversalMeshes(),loadLocalLights(scene)]);
+ scene.add(traversalMeshes);
  // Give the hands and blade a fresh depth buffer and a close near plane.
  const foreground=new THREE.Scene(),viewCamera=new THREE.PerspectiveCamera(72,1,.01,5);
  const viewSun=sun.clone();
@@ -56,8 +57,8 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},i
 
  renderer.autoClear=false;
  let respawnSpot=null,lastHud=0,last=0,frame=0,active=false;
- let renderLevel=0, timeSample=null, sampledFrames=0, slowSamples=0;
- let visibleLevel=-1;
+ let renderLevel=0, timeSample=null, sampledFrames=0, slowSamples=0, fastSamples=0;
+ let visibleLevel=-1, textureRevision=-1;
  const visibilityOrigin=new THREE.Vector3(Infinity,Infinity,Infinity);
  function respawn(){
   if(!respawnSpot)return;
@@ -74,7 +75,7 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},i
   viewCamera.aspect=camera.aspect;viewCamera.updateProjectionMatrix();
  }
  function resetFrameStats(){
-  timeSample=null;sampledFrames=0;slowSamples=0;onFps(null);
+  timeSample=null;sampledFrames=0;slowSamples=0;fastSamples=0;onFps(null);
  }
  function sampleFrame(now){
   if(timeSample===null){timeSample=now;return;}
@@ -86,8 +87,12 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},i
   timeSample=now;sampledFrames=0;
 
   slowSamples=fps<48 ? slowSamples+1 : 0;
+  fastSamples=fps>=57 ? fastSamples+1 : 0;
   if(renderLevel<renderLevels.length-1 && slowSamples>=2){
-   renderLevel++;slowSamples=0;resize();
+   renderLevel++;slowSamples=0;fastSamples=0;resize();
+  }else if(renderLevel>0 && fastSamples>=8){
+   // Restore detail after sustained recovery, including when Chrome lifts an FPS cap.
+   renderLevel--;fastSamples=0;resize();
   }
  }
  function updateHands(dt,state){
@@ -118,9 +123,10 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},i
   follow?.(player.feet,state,now);
   sky.position.copy(camera.position);updateLocalLights(camera.position);
   const level=renderLevels[renderLevel];
-  if(visibleLevel!==renderLevel || visibilityOrigin.distanceToSquared(camera.position)>16){
+  const revision = world.textureRevision();
+  if(textureRevision!==revision || visibleLevel!==renderLevel || visibilityOrigin.distanceToSquared(camera.position)>16){
    world.updateVisibility(camera.position,level.distance,level);
-   visibilityOrigin.copy(camera.position);visibleLevel=renderLevel;
+   visibilityOrigin.copy(camera.position);visibleLevel=renderLevel;textureRevision=revision;
   }
   scene.fog.density=THREE.MathUtils.damp(scene.fog.density,1.25/level.distance,4,dt);
   renderer.render(scene,camera);
