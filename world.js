@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import {createContainerTargets} from './container-targets.js?v=loot1';
+import {createContainerTargets} from './container-targets.js?v=loot3';
+import {placeOfficialContainers} from './container-models.js?v=loot3';
 
 import {createWorldDownloader} from './world-download.js?v=mapqa1';
 import {loadScenery} from './scenery.js?v=mapqa1';
@@ -149,6 +150,7 @@ export async function loadWorld(scene, onProgress = () => {}) {
     loadScenery(group, {models:detailsManifest,bodies:[],previews}, detailsStream.bytes, indexCollider, Boolean(scene), nearMaterial, true, containers?.register),
     loadScenery(group, propManifest, propStream.bytes, indexCollider, Boolean(scene), nearMaterial, false, containers?.register)
   ]);
+  const officialLoot = containers && placeOfficialContainers(group,containers);
   scene?.add(group);
   collisionCache.clear();
 
@@ -323,6 +325,7 @@ export async function loadWorld(scene, onProgress = () => {}) {
   }
 
   function updateVisibility(position, distance = 620, {detailDistance=92, sceneryScale=1} = {}) {
+    officialLoot?.updateVisibility(position,distance);
     scenery.updateVisibility(position, distance, sceneryScale);
     details.updateVisibility(position, distance, sceneryScale);
     props.updateVisibility(position, distance, sceneryScale);
@@ -337,6 +340,7 @@ export async function loadWorld(scene, onProgress = () => {}) {
   }
   function dispose(){
     group.removeFromParent();
+    officialLoot?.dispose();
     scenery.dispose();
     details.dispose();
     props.dispose();

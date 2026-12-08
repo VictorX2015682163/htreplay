@@ -1,6 +1,6 @@
 import {glyph} from './icons.js';
 import {routes} from './routes.js';
-import {containerMarkers} from './container-map.js?v=loot2';
+import {containerMarkers} from './container-map.js?v=loot3';
 
 // Official Space City atlas centre, half-extent in metres, and region centres.
 // Web coordinates are UE X and Y relative to (680000, -455000) centimetres.

@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101412"><title>航天复盘 · 航天基地</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='5' fill='%23b6f45a'/%3E%3Cpath d='M6 31 20 5l14 26-14-8z' fill='%23101412'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="container-search.css?v=loot2">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="container-search.css?v=loot3">
 </head>
 <body>
 <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -52,6 +52,7 @@
 </section>
 <dialog id="containerPanel" aria-labelledby="containerTitle">
  <header class="loot-header">
+  <div class="loot-preview"><img id="containerIcon" alt=""></div>
   <div><h2 id="containerTitle"></h2><p id="containerStatus" role="status"></p></div>
   <button id="closeContainer" type="button" class="icon-button" aria-label="关闭容器"><i data-icon="x"></i></button>
  </header>
@@ -59,8 +60,8 @@
   <section aria-labelledby="containerContentsTitle"><h3 id="containerContentsTitle">容器物品</h3><div id="containerSlots"></div></section>
   <section aria-labelledby="searchBackpackTitle"><h3 id="searchBackpackTitle">训练背包</h3><ul id="searchBackpack"></ul></section>
  </div>
- <footer class="loot-footer"><button id="takeContainer" type="button">拾取已发现物品</button></footer>
+ <footer class="loot-footer"><button id="beginContainerSearch" type="button">开始搜索</button><button id="takeContainer" type="button">拾取已发现物品</button></footer>
 </dialog>
 <div class="loading" id="loading" hidden role="status"><div><i data-icon="radio"></i><h2>正在载入航天基地</h2><span id="loadingText">准备场景与装备…</span><progress id="loadingMeter" aria-label="地图资源下载进度"></progress></div></div><div id="toast" aria-live="polite" hidden></div>
-<script type="module" src="./main.js?v=loot2"></script>
+<script type="module" src="./main.js?v=loot3"></script>
 </body></html>

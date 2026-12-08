@@ -13,6 +13,7 @@ export function createContainerTargets() {
     models.get(key).push({instance,id,type});
   }
   const cells = new Map();
+  const registered = new Set();
   const localRay = new THREE.Ray();
   const ray = new THREE.Ray();
   const point = new THREE.Vector3();
@@ -21,17 +22,22 @@ export function createContainerTargets() {
     const entries = models.get(mesh.name + ':' + batch);
     if (!entries) return;
     const transform = new THREE.Matrix4();
-    const bounds = mesh.geometry.boundingBox.clone().expandByScalar(.025);
     for (const entry of entries) {
       mesh.getMatrixAt(entry.instance,transform);
-      const box = bounds.clone().applyMatrix4(transform).expandByScalar(reach);
-      const target = {...entry,mesh,bounds,inverse:transform.clone().invert()};
-      for (let x = Math.floor(box.min.x/cellSize); x <= Math.floor(box.max.x/cellSize); x++) {
-        for (let z = Math.floor(box.min.z/cellSize); z <= Math.floor(box.max.z/cellSize); z++) {
-          const key = x + ',' + z;
-          if (!cells.has(key)) cells.set(key, []);
-          cells.get(key).push(target);
-        }
+      add(mesh,transform,entry.id,entry.type);
+    }
+  }
+
+  function add(mesh,transform,id,type) {
+    registered.add(id);
+    const bounds = mesh.geometry.boundingBox.clone().expandByScalar(.025);
+    const box = bounds.clone().applyMatrix4(transform).expandByScalar(reach);
+    const target = {id,type,mesh,bounds,inverse:transform.clone().invert(),transform:transform.clone()};
+    for (let x = Math.floor(box.min.x/cellSize); x <= Math.floor(box.max.x/cellSize); x++) {
+      for (let z = Math.floor(box.min.z/cellSize); z <= Math.floor(box.max.z/cellSize); z++) {
+        const key = x + ',' + z;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(target);
       }
     }
   }
@@ -48,8 +54,7 @@ export function createContainerTargets() {
       localRay.copy(ray).applyMatrix4(target.inverse);
       if (!localRay.intersectBox(target.bounds,point)) continue;
       // Convert the ray's local distance back to metres, including instance scale.
-      const distance = point.distanceTo(localRay.origin) /
-        point.copy(ray.origin).add(ray.direction).applyMatrix4(target.inverse).distanceTo(localRay.origin);
+      const distance = point.applyMatrix4(target.transform).distanceTo(ray.origin);
       if (distance < closest) {
         closest = distance;
         hit = target;
@@ -58,5 +63,5 @@ export function createContainerTargets() {
     return hit && !blocked(ray,closest-.065) ? hit : null;
   }
 
-  return {register,aim};
+  return {register,add,aim,has:id=>registered.has(id)};
 }

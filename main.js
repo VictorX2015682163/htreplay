@@ -1,6 +1,6 @@
 import {icons,glyph} from './icons.js';
-import {createAtlas,spawns,travel,regions,drawMini} from './atlas.js?v=loot2';
-import {searchSpawn} from './container-map.js?v=loot2';
+import {createAtlas,spawns,travel,regions,drawMini} from './atlas.js?v=loot3';
+import {searchSpawn} from './container-map.js?v=loot3';
 import {knifeCatalog} from './knives.js';
 import {armCatalog} from './equipment.js';
 const $=id=>document.getElementById(id);
@@ -123,7 +123,7 @@ function loadProgress(progress) {
  }
 }
 async function ensureSession(){
-  if(!session){$('loading').hidden=false;loadProgress({stage:'prepare'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const {createSession}=await import('./scene.js?v=loot2');
+  if(!session){$('loading').hidden=false;loadProgress({stage:'prepare'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const {createSession}=await import('./scene.js?v=loot3');
    session=await createSession({canvas:$('gameCanvas'),initialKnife:knifeCatalog[knifeIndex].id,initialArms:selectedArms||null,canSearch:()=>playing,onPause:()=>studio?.active?studio.onUnlock():pause(),onHud:updateHud,onFps:updateFps,onProgress:loadProgress,onError:message=>{if(studio?.active)studio.exit();else pause();toast(message)}})}
 }
 $('navStudio').onclick=async()=>{

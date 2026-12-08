@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.js';
-import {createWorld} from './world.js?v=mapqa1';
+import {createWorld} from './world.js?v=loot3';
 import {loadLocalLights} from './local-lights.js';
 import {createPlayer} from './player.js?v=loot2';
-import {createContainerSearch} from './container-search.js?v=loot1';
+import {createContainerSearch} from './container-search.js?v=loot3';
 import {createRideView,createRideAudio} from './ride-view.js';
 import {buildTraversalMeshes} from './traversal.js';
 import {createKnifeView} from './knives.js';

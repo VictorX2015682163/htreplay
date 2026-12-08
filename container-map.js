@@ -1,3 +1,5 @@
+import {officialContainers} from './container-catalog.js?v=loot3';
+
 // Positions of searchable scene meshes with a verified standing approach.
 export const containerMarkers = [
   [-372.5,-148.9], [-372.2,-136.7], [-371.8,-148.5], [-369.9,-140.8], [-369.8,-128.5], [-369.6,-155.5], [-369.6,-117.4], [-369.3,-134.9],
@@ -18,7 +20,7 @@ export const containerMarkers = [
   [-116.1,28.2], [-114.1,-238.3], [-112.8,-225.6], [-112.7,-205.6], [-109.8,-230], [-85.5,-239.2], [-82.3,-18.2], [-78,-39.1],
   [-73,-226.1], [-55.4,60.6], [-51.7,49.1], [-50.1,93.4], [-49.4,48.9], [-44.2,74.3], [-41.1,52.4], [-37.8,49.1],
   [-37.1,40.8], [-35.5,48.9], [-34.3,74.4], [-33,48.7], [-30.6,66.9], [-1.6,-82], [7.1,-29.4], [13,-18.3],
-];
+].concat(officialContainers.map(([,x,,z])=>[x,z]));
 
 export const searchSpawn = {
   id: 'search-president-office',
