@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101412"><title>航天复盘 · 航天基地</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='5' fill='%23b6f45a'/%3E%3Cpath d='M6 31 20 5l14 26-14-8z' fill='%23101412'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="container-search.css?v=loot1">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="container-search.css?v=loot2">
 </head>
 <body>
 <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -22,9 +22,9 @@
     <canvas id="atlas" tabindex="0" aria-label="战术地图，方向键平移，加减键缩放"></canvas><div id="markerLayer"></div>
     <div class="north"><span>N</span><svg viewBox="0 0 18 24"><path d="M9 2 16 21 9 15 2 21Z" fill="#dae3d9"/><path d="M9 2v13l7 6z" fill="#6f7f72"/></svg></div>
     <div class="map-tools"><button id="zoomIn" class="map-tool" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="zoomOut" class="map-tool" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button><button id="recenter" class="map-tool" title="重置视图" aria-label="重置视图"><i data-icon="crosshair"></i></button></div>
-    <div class="legend"><span class="legend-title">图例 <small>LEGEND</small></span><span><b class="legend-spawn"></b>出生点</span><span><b class="legend-zip"></b>滑索</span><span><b class="legend-ladder"></b>梯子</span></div>
+    <div class="legend"><span class="legend-title">图例 <small>LEGEND</small></span><span><b class="legend-spawn"></b>出生点</span><span><b class="legend-zip"></b>滑索</span><span><b class="legend-ladder"></b>梯子</span><span><b class="legend-container"></b>容器</span></div>
     <div class="map-scale"><span id="scaleText">100 m</span><b id="scaleLine"></b></div>
-    <div id="layerMenu" class="popup" hidden><label><input type="checkbox" data-layer="zones" checked>区域名称</label><label><input type="checkbox" data-layer="spawns" checked>出生点</label><label><input type="checkbox" data-layer="routes" checked>滑索与梯子</label><label><input type="checkbox" data-layer="grid" checked>坐标网格</label></div>
+    <div id="layerMenu" class="popup" hidden><label><input type="checkbox" data-layer="zones" checked>区域名称</label><label><input type="checkbox" data-layer="spawns" checked>出生点</label><label><input type="checkbox" data-layer="routes" checked>滑索与梯子</label><label><input type="checkbox" data-layer="containers" checked>可搜索容器</label><label><input type="checkbox" data-layer="grid" checked>坐标网格</label></div>
    </div><div class="map-bottom"><span><i data-icon="mouse"></i>拖动平移 <span class="dotsep">·</span> 滚轮缩放</span><span class="coords" id="coords">X — &nbsp; Y —</span></div>
   </section>
   <aside class="sidebar">
@@ -34,7 +34,8 @@
    </section>
    <section class="deploy-card framed"><div class="card-heading"><span class="section-label"><i data-icon="target"></i><strong>跑图部署</strong></span><span class="en">DEPLOYMENT</span></div>
     <div class="deploy-inner"><label for="spawnBtn">出发位置</label><button id="spawnBtn" class="spawn-choice" aria-expanded="false"><i data-icon="spawn"></i><span id="spawnName">宿舍区北侧</span><i data-icon="chevronDown"></i></button>
-    <div class="start-wrap"><button id="start"><i data-icon="play"></i><span>开始跑图</span><i class="end-arrow" data-icon="longArrow"></i></button></div></div>
+    <div class="start-wrap"><button id="start"><i data-icon="play"></i><span>开始跑图</span><i class="end-arrow" data-icon="longArrow"></i></button></div>
+    <button id="startSearch" class="search-deploy"><i data-icon="crosshair"></i>容器搜索<i data-icon="arrowUpRight"></i></button></div>
     <div id="spawnMenu" class="popup spawn-menu" hidden></div>
    </section>
    <section class="controls-card framed"><div class="card-heading"><span class="section-label"><i data-icon="keyboard"></i><strong>操作指南</strong></span><button class="text-btn" id="allControls">全部<i data-icon="arrowUpRight"></i></button></div><div class="quick-controls"><span>移动</span><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><span>冲刺 / 跳跃</span><div><kbd>Shift</kbd><kbd>Space</kbd></div><span>检视刀具</span><div><kbd>G</kbd></div></div></section>
@@ -61,5 +62,5 @@
  <footer class="loot-footer"><button id="takeContainer" type="button">拾取已发现物品</button></footer>
 </dialog>
 <div class="loading" id="loading" hidden role="status"><div><i data-icon="radio"></i><h2>正在载入航天基地</h2><span id="loadingText">准备场景与装备…</span><progress id="loadingMeter" aria-label="地图资源下载进度"></progress></div></div><div id="toast" aria-live="polite" hidden></div>
-<script type="module" src="./main.js?v=mapqa1"></script>
+<script type="module" src="./main.js?v=loot2"></script>
 </body></html>

@@ -1,5 +1,6 @@
 import {glyph} from './icons.js';
 import {routes} from './routes.js';
+import {containerMarkers} from './container-map.js?v=loot2';
 
 // Official Space City atlas centre, half-extent in metres, and region centres.
 // Web coordinates are UE X and Y relative to (680000, -455000) centimetres.
@@ -22,7 +23,7 @@ const buttons=[...spawns,...travel];
 export function createAtlas({onChoose,coords}){
  const canvas=document.getElementById('atlas'),ctx=canvas.getContext('2d'),host=canvas.parentElement,layer=document.getElementById('markerLayer');
  let w=0,h=0,cx=-109,cz=52,zoom=1,unit=1,selected=spawns[0],runner=null,drag=null,queued=false;
- const layers={zones:true,spawns:true,routes:true,grid:true};
+ const layers={zones:true,spawns:true,routes:true,containers:true,grid:true};
  const key=point=>point.kind==='spawn'?'spawns':'routes';
  const markers=buttons.map(p=>{
    const button=document.createElement('button');button.className='map-marker '+(p.kind==='spawn'?'spawn':'route '+p.kind);
@@ -44,6 +45,14 @@ export function createAtlas({onChoose,coords}){
    for(let z=loZ;z<cz+h/2/unit;z+=step){let v=Math.round(pz(z))+.5;ctx.beginPath();ctx.moveTo(0,v);ctx.lineTo(w,v);ctx.stroke();if(v>22&&v<h-35)ctx.fillText(String(20+z/100).padStart(2,'0'),5,v-4);}
   }
   const grad=ctx.createRadialGradient(w*.49,h*.46,Math.min(w,h)*.21,w*.5,h*.48,Math.max(w,h)*.68);grad.addColorStop(0,'rgba(10,15,12,0)');grad.addColorStop(1,'rgba(8,15,10,.40)');ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+  if(layers.containers){
+   const size=zoom>1.35?3:2;
+   ctx.fillStyle='#64e6cb';ctx.strokeStyle='#173633';ctx.lineWidth=1;
+   for(const [x,z] of containerMarkers){
+    const sx=px(x),sz=pz(z);
+    ctx.beginPath();ctx.arc(sx,sz,size,0,2*Math.PI);ctx.fill();ctx.stroke();
+   }
+  }
   if(layers.zones){
    const small=w<550, visible=zoom>1.35?regions:regions.filter(([t])=>!['总裁室','离心机室',...(small?['蓝室','黑室','中控桥']:[])].includes(t));
    const size=(small?10:12)+(zoom>1.65?1:0);

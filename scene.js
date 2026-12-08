@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {createWorld} from './world.js?v=mapqa1';
 import {loadLocalLights} from './local-lights.js';
-import {createPlayer} from './player.js?v=mapqa1';
+import {createPlayer} from './player.js?v=loot2';
 import {createContainerSearch} from './container-search.js?v=loot1';
 import {createRideView,createRideAudio} from './ride-view.js';
 import {buildTraversalMeshes} from './traversal.js';
@@ -63,7 +63,7 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},o
  const visibilityOrigin=new THREE.Vector3(Infinity,Infinity,Infinity);
  function respawn(){
   if(!respawnSpot)return;
-  player.teleport(respawnSpot.position,respawnSpot.yaw);
+  player.teleport(respawnSpot.position,respawnSpot.yaw,respawnSpot.pitch);
   visibleLevel=-1;
  }
  const player=createPlayer({camera,canvas,world,onPause,onUse,onAction(type){if(type==='swing')swing();else if(type==='respawn')respawn()}});
@@ -166,6 +166,10 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},o
    }
    if(!candidate)throw new Error('当前位置缺少可站立地面，请选择其他出发位置。');
    ({x,y,z}=candidate);
+  }
+  if(p.heading!==undefined){
+   respawnSpot={position:[x,y+.035,z],yaw:p.heading,pitch:p.pitch};
+   respawn();return;
   }
   // Prefer a clear approach when the map's spawn faces a nearby wall.
   const intended=Math.atan2(x+110,z-15);

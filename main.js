@@ -1,5 +1,6 @@
 import {icons,glyph} from './icons.js';
-import {createAtlas,spawns,travel,regions,drawMini} from './atlas.js';
+import {createAtlas,spawns,travel,regions,drawMini} from './atlas.js?v=loot2';
+import {searchSpawn} from './container-map.js?v=loot2';
 import {knifeCatalog} from './knives.js';
 import {armCatalog} from './equipment.js';
 const $=id=>document.getElementById(id);
@@ -80,7 +81,7 @@ $('prevKnife').onclick=()=>equip(knifeIndex-1);$('nextKnife').onclick=()=>equip(
 function togglePopup(id,btn){const open=$(id).hidden;closePopups();$(id).hidden=!open;$(btn).setAttribute('aria-expanded',String(open))}
 function closePopups(){for(const [id,btn] of [['layerMenu','layerBtn'],['spawnMenu','spawnBtn']]){$(id).hidden=true;$(btn).setAttribute('aria-expanded','false')}}
 $('layerBtn').onclick=()=>togglePopup('layerMenu','layerBtn');
-$('spawnBtn').onclick=()=>{const menu=$('spawnMenu');menu.replaceChildren();for(const p of [...spawns,...travel]){
+$('spawnBtn').onclick=()=>{const menu=$('spawnMenu');menu.replaceChildren();for(const p of [...spawns,searchSpawn,...travel]){
  const b=document.createElement('button');b.textContent=p.name+(p.kind==='zip'?' · 滑索':p.kind==='ladder'?' · 梯子':'');b.setAttribute('aria-current',String(p.id===selected.id));b.onclick=()=>choose(p);menu.append(b)
 }togglePopup('spawnMenu','spawnBtn')};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#spawnMenu,#spawnBtn,#layerMenu,#layerBtn'))closePopups()});
@@ -122,7 +123,7 @@ function loadProgress(progress) {
  }
 }
 async function ensureSession(){
-  if(!session){$('loading').hidden=false;loadProgress({stage:'prepare'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const {createSession}=await import('./scene.js?v=mapqa1');
+  if(!session){$('loading').hidden=false;loadProgress({stage:'prepare'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const {createSession}=await import('./scene.js?v=loot2');
    session=await createSession({canvas:$('gameCanvas'),initialKnife:knifeCatalog[knifeIndex].id,initialArms:selectedArms||null,canSearch:()=>playing,onPause:()=>studio?.active?studio.onUnlock():pause(),onHud:updateHud,onFps:updateFps,onProgress:loadProgress,onError:message=>{if(studio?.active)studio.exit();else pause();toast(message)}})}
 }
 $('navStudio').onclick=async()=>{
@@ -149,6 +150,11 @@ async function start(){
  finally{loading=false;$('loading').hidden=true;updateStart()}
 }
 $('start').onclick=start;$('mini').width=164;$('mini').height=164;$('miniMap').onclick=pause;$('tacBtn').onclick=pause;
+$('startSearch').onclick=()=>{
+ if(loading||playing||studio?.active)return;
+ if(seenSpawn===searchSpawn.id)seenSpawn=null;
+ choose(searchSpawn);start();
+};
 document.addEventListener('keydown',e=>{
  if(studio?.active||session?.searching||e.ctrlKey||e.metaKey||e.altKey)return;
  if(dialog){if(e.key==='Escape')closeDialog();else if(e.key==='Tab'){const focus=[...$('overlay').querySelectorAll('button,select,a[href]')],first=focus[0],last=focus.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}return}

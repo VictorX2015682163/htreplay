@@ -43,9 +43,9 @@ export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause
     if (!active||inputBlocked||matchMedia('(pointer: coarse)').matches) return;
     try {canvas.requestPointerLock?.()?.catch?.(()=>{});} catch {}
   }
-  function teleport(p,heading=0){
+  function teleport(p,heading=0,tilt=0){
     feet.set(p[0]??p.x,p[1]??p.y,p[2]??p.z);
-    yaw=heading;pitch=0;ride=null;velocityY=0;eye=EYE;grounded=true;
+    yaw=heading;pitch=tilt;ride=null;velocityY=0;eye=EYE;grounded=true;
     crouchToggle=prone=false;stance='stand';lean=0;
     safeFeet.copy(feet);safeValid=true;safeTimer=0;
     near=nearbyRoute(feet); syncCamera(0);
