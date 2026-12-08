@@ -1,7 +1,8 @@
 import * as THREE from './vendor/three.module.js';
 
+import {createContainerTargets} from './container-targets.js?v=loot1';
 import {createWorldDownloader} from './world-download.js?v=stream3';
-import {loadScenery} from './scenery.js';
+import {loadScenery} from './scenery.js?v=loot1';
 import {loadSurfaceMaterial, readSurfaceAttributes} from './surface-material.js?v=stream3';
 
 const CELL = 80;
@@ -141,10 +142,11 @@ export async function loadWorld(scene, onProgress = () => {}) {
     indexCollider(chunk);
   }
   onProgress({stage: 'scenery'});
+  const containers = scene ? createContainerTargets() : null;
   const [scenery, details, props] = await Promise.all([
-    loadScenery(group, sceneryManifest, sceneryStream.bytes, indexCollider, Boolean(scene), nearMaterial),
-    loadScenery(group, {models:detailsManifest,bodies:[]}, detailsStream.bytes, indexCollider, Boolean(scene), nearMaterial, true),
-    loadScenery(group, propManifest, propStream.bytes, indexCollider, Boolean(scene), nearMaterial)
+    loadScenery(group, sceneryManifest, sceneryStream.bytes, indexCollider, Boolean(scene), nearMaterial, false, containers?.register),
+    loadScenery(group, {models:detailsManifest,bodies:[]}, detailsStream.bytes, indexCollider, Boolean(scene), nearMaterial, true, containers?.register),
+    loadScenery(group, propManifest, propStream.bytes, indexCollider, Boolean(scene), nearMaterial, false, containers?.register)
   ]);
   scene?.add(group);
   collisionCache.clear();
@@ -296,6 +298,29 @@ export async function loadWorld(scene, onProgress = () => {}) {
   }
   function blocked(x,y,z,height,radius=.31){return contact(x,y,z,height,radius).depth>0;}
 
+  const viewEnd = new THREE.Vector3(), viewHit = new THREE.Vector3();
+  const viewA = new THREE.Vector3(), viewB = new THREE.Vector3(), viewC = new THREE.Vector3();
+  function blocksContainerView(ray,distance) {
+    if (distance <= 0) return false;
+    ray.at(distance,viewEnd);
+    const minX = Math.floor(Math.min(ray.origin.x,viewEnd.x)/SAMPLE);
+    const maxX = Math.floor(Math.max(ray.origin.x,viewEnd.x)/SAMPLE);
+    const minZ = Math.floor(Math.min(ray.origin.z,viewEnd.z)/SAMPLE);
+    const maxZ = Math.floor(Math.max(ray.origin.z,viewEnd.z)/SAMPLE);
+    for (let x=minX; x<=maxX; x++) {
+      for (let z=minZ; z<=maxZ; z++) {
+        const data = nearby(x*SAMPLE,z*SAMPLE);
+        for (let i=0; i<data.length; i+=10) {
+          viewA.fromArray(data,i);
+          viewB.fromArray(data,i+3);
+          viewC.fromArray(data,i+6);
+          if (ray.intersectTriangle(viewA,viewB,viewC,false,viewHit) && viewHit.distanceToSquared(ray.origin) < distance*distance) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function updateVisibility(position, distance = 620, {detailDistance=92, sceneryScale=1} = {}) {
     scenery.updateVisibility(position, distance, sceneryScale);
     details.updateVisibility(position, distance, sceneryScale);
@@ -321,6 +346,8 @@ export async function loadWorld(scene, onProgress = () => {}) {
     nearMaterial?.dispose();
     material.dispose();collisionCache.clear();
   }
-  return {group, floorAt, blocked, contact, bounds, minY:-120, updateVisibility, dispose, textureRevision: () => details.textureRevision()};
+  return {group, floorAt, blocked, contact, bounds, minY:-120, updateVisibility, dispose,
+    aimedContainer: camera => containers?.aim(camera,blocksContainerView) ?? null,
+    textureRevision: () => details.textureRevision()};
 }
 export const createWorld = loadWorld;

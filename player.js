@@ -8,12 +8,12 @@ const STEP = .46;
 const MAX_AIR_STEP = .09; // Less than a third of the capsule radius.
 const controlCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyC','ControlLeft','ControlRight','Space','KeyF','KeyQ','KeyE','KeyZ']);
 
-export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause=()=>{}}) {
+export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause=()=>{}, onUse=()=>false}) {
   const feet = new THREE.Vector3();
   const input = new Set();
   const safeFeet = new THREE.Vector3();
   let safeValid=false, lastClearance=0, safeTimer=0;
-  let active=false, yaw=0, pitch=0, speed=0, stride=0, eye=EYE;
+  let active=false, inputBlocked=false, yaw=0, pitch=0, speed=0, stride=0, eye=EYE;
   let velocityY=0, grounded=true, ride=null, near=null, dragging=false, dragId=-1;
   let stickX=0,stickY=0,touchSprint=false,touchCrouch=false,prevLocked=false;
   let crouchToggle=false, prone=false, lean=0, stance='stand', speedSettings={walk:4.5,sprint:6.75};
@@ -32,8 +32,15 @@ export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause
     active=value;
     if(!value) {clearInput(); if(document.pointerLockElement===canvas) document.exitPointerLock();}
   }
+  function setInputBlocked(value) {
+    inputBlocked=value;
+    if(!value)return;
+    clearInput();
+    prevLocked=false;
+    if(document.pointerLockElement===canvas)document.exitPointerLock();
+  }
   function lock() {
-    if (!active||matchMedia('(pointer: coarse)').matches) return;
+    if (!active||inputBlocked||matchMedia('(pointer: coarse)').matches) return;
     try {canvas.requestPointerLock?.()?.catch?.(()=>{});} catch {}
   }
   function teleport(p,heading=0){
@@ -52,11 +59,12 @@ export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause
     onAction('ride',ride.route);
   }
   function use(){
-    if(!active)return;
+    if(!active||inputBlocked)return;
     if(ride){
       if(ride.route.kind==='horizontal'||ride.route.kind==='vertical')releaseRide();
       return;
     }
+    if(onUse())return;
     const entry=nearbyRoute(feet);
     if(entry)startRide(beginRide(feet,entry));
   }
@@ -77,7 +85,7 @@ export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause
   }
   const forward=()=>input.has('KeyW')||input.has('ArrowUp')||stickY<-.25;
   function jump(){
-    if(!active)return;
+    if(!active||inputBlocked)return;
     if(ride){if(ride.route.kind==='ladder')releaseRide();return;}
     if(forward()){
       const ladder=grabLadder(feet,yaw);
@@ -91,7 +99,7 @@ export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause
     velocityY=6.15;grounded=false;onAction('jump');
   }
   function keydown(e){
-    if(!active||e.metaKey||e.altKey) return;
+    if(!active||inputBlocked||e.metaKey||e.altKey) return;
     if(e.code==='Escape'&&document.pointerLockElement!==canvas) {onPause();return;}
     if(controlCodes.has(e.code)) {e.preventDefault();input.add(e.code);}
     if(e.repeat)return;
@@ -108,20 +116,20 @@ export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause
   listen(window,'blur',()=>{clearInput();});
   listen(document,'pointerlockchange',()=>{
     const locked=document.pointerLockElement===canvas;
-    if(prevLocked&&!locked&&active) onPause();
+    if(prevLocked&&!locked&&active&&!inputBlocked) onPause();
     prevLocked=locked;
   });
-  listen(document,'mousemove',e=>{if(active&&document.pointerLockElement===canvas) look(e.movementX,e.movementY);});
+  listen(document,'mousemove',e=>{if(active&&!inputBlocked&&document.pointerLockElement===canvas) look(e.movementX,e.movementY);});
   let lastX=0,lastY=0;
   listen(canvas,'pointerdown',e=>{
-    if(!active||e.button!==0) return;
+    if(!active||inputBlocked||e.button!==0) return;
     if(document.pointerLockElement===canvas){onAction('swing');return;}
     if(e.pointerType==='mouse') lock();
     dragging=true;dragId=e.pointerId;lastX=e.clientX;lastY=e.clientY;
     try {canvas.setPointerCapture(e.pointerId);} catch {}
   });
   listen(canvas,'pointermove',e=>{
-    if(!active||!dragging||e.pointerId!==dragId||document.pointerLockElement===canvas) return;
+    if(!active||inputBlocked||!dragging||e.pointerId!==dragId||document.pointerLockElement===canvas) return;
     look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;
   });
   const release=e=>{if(e.pointerId===dragId){dragging=false;dragId=-1;}};
@@ -173,7 +181,7 @@ export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause
     near=nearbyRoute(feet);syncCamera(0);
   }
   function update(dt) {
-    if(!active) return;
+    if(!active||inputBlocked) return;
     dt=Math.min(dt,.25);
     if(ride) {
       near=null;
@@ -243,16 +251,16 @@ export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause
     syncCamera(grounded&&speed>.2?Math.sin(stride)*.025:0);
   }
 
-  return {feet,update,setActive,teleport,lock,jump,use,motionFrame,
+  return {feet,update,setActive,setInputBlocked,teleport,lock,jump,use,motionFrame,
     get state(){return {active,yaw,pitch,speed,stride,grounded,crouching:stance==='crouch',prone:stance==='prone',lean,ride:ride?.route??null,
       rideProgress:ride?{elapsed:ride.elapsed,remaining:ride.duration-ride.elapsed,reverse:ride.reverse,manual:!!ride.manual}:null,near:near?.route??null};},
     setWorld(value){world=value;},
     setSpeeds(walk,sprint){if(Number.isFinite(walk)&&Number.isFinite(sprint)&&walk>0&&sprint>0)speedSettings={walk,sprint};},
-    stick(x,y){stickX=x;stickY=y;},
-    sprint(value){touchSprint=value;},
-    crouch(value){touchCrouch=value;if(value)prone=false;},
-    toggleProne(){if(active&&!ride){prone=!prone;crouchToggle=false;}},
-    swing(){if(active)onAction('swing');},
+    stick(x,y){if(!inputBlocked){stickX=x;stickY=y;}},
+    sprint(value){if(!inputBlocked)touchSprint=value;},
+    crouch(value){if(!inputBlocked){touchCrouch=value;if(value)prone=false;}},
+    toggleProne(){if(active&&!inputBlocked&&!ride){prone=!prone;crouchToggle=false;}},
+    swing(){if(active&&!inputBlocked)onAction('swing');},
     dispose(){setActive(false);disposers.forEach(fn=>fn());}
   };
 }

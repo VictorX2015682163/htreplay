@@ -65,7 +65,7 @@ function openDialog(type){
   const grid=document.createElement('div');grid.className='knife-grid';
   knifeCatalog.forEach((k,i)=>{const b=document.createElement('button');b.className='knife-tile'+(i===knifeIndex?' chosen':'');b.title='装备'+k.name;b.setAttribute('aria-pressed',i===knifeIndex);b.innerHTML='<span class="tile-art"><img src="'+k.preview+'" alt=""></span><span class="tile-info"><strong>'+k.name+'</strong><em>'+(i===knifeIndex?'已装备':String(i+1).padStart(2,'0'))+'</em></span>';b.onclick=async()=>{await equip(i);closeDialog()};grid.append(b)});box.append(grid);
  }else{
-  const controls=[['前后左右移动',['W','A','S','D']],['观察四周',['鼠标']],['按住冲刺',['Shift']],['跳跃 / 自动翻越',['Space']],['按住蹲下 / 切换蹲姿',['Ctrl','C']],['切换卧姿',['Z']],['左右探头',['Q','E']],['攀梯 / 搭乘或脱离滑索',['F']],['抓梯后上爬 / 松手',['W','Space']],['挥刀',['左键']],['检视刀具',['G']],['刀具库 / 快速换刀',['K','滚轮']],['战术地图 / 暂停',['M','P','Esc']]];
+  const controls=[['前后左右移动',['W','A','S','D']],['观察四周',['鼠标']],['按住冲刺',['Shift']],['跳跃 / 自动翻越',['Space']],['按住蹲下 / 切换蹲姿',['Ctrl','C']],['切换卧姿',['Z']],['左右探头',['Q','E']],['攀梯 / 搭乘或脱离滑索',['F']],['对准附近容器搜索',['F / 互动']],['抓梯后上爬 / 松手',['W','Space']],['挥刀',['左键']],['检视刀具',['G']],['刀具库 / 快速换刀',['K','滚轮']],['战术地图 / 暂停',['M','P','Esc']]];
   const list=document.createElement('div');list.className='guides';for(const [name,keys] of controls){const item=document.createElement('div');item.innerHTML='<span>'+name+'</span><span>'+keys.map(key=>'<kbd>'+key+'</kbd>').join('')+'</span>';list.append(item)}box.append(list);
   const src=document.createElement('div');src.className='sources';src.innerHTML='三维场景、刀具与路线来自本地《航天复盘》。俯视底图与区域坐标来自<a href="https://df.qq.com/cp/a20240729directory/?map=htjd" target="_blank" rel="noopener">《三角洲行动》官方地图工具</a>。';box.append(src);
  }
@@ -85,14 +85,16 @@ $('spawnBtn').onclick=()=>{const menu=$('spawnMenu');menu.replaceChildren();for(
 }togglePopup('spawnMenu','spawnBtn')};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#spawnMenu,#spawnBtn,#layerMenu,#layerBtn'))closePopups()});
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else toast('当前浏览器不支持网页全屏。')}catch{toast('当前浏览器未开启全屏。')}};
-function updateHud(p,state){
+const touchPointer=matchMedia('(pointer: coarse)');
+function updateHud(p,state,target,searching){
  lastPos={x:p.x,y:p.y,z:p.z,yaw:state.yaw};
  const deg=(Math.round(-state.yaw*180/Math.PI)%360+360)%360;
  $('compass').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+'  |  '+String(deg).padStart(3,'0')+'°';
  const place=regions.reduce((a,b)=>Math.hypot(b[1]-p.x,b[2]-p.z)<Math.hypot(a[1]-p.x,a[2]-p.z)?b:a);
  $('hudLocation').textContent=place[0];$('moveState').textContent=state.ride?state.ride.name:state.prone?'卧姿':state.crouching?'蹲姿':state.speed>6?'冲刺':state.speed>.4?'移动':'自由跑图';
- const hint=$('rideHint');hint.hidden=!(state.near||state.ride);
- if(state.ride){
+ const hint=$('rideHint');hint.hidden=searching||!(target||state.near||state.ride);
+ if(target)hint.textContent=(touchPointer.matches?'互动':'F')+'  搜索 · '+target.type;
+ else if(state.ride){
   const r=state.ride;
   hint.textContent=r.kind==='ladder'?(state.rideProgress.manual?'按住 W 攀爬 · ':'')+'空格松手 · '+r.name:
     r.kind==='climb'||r.kind==='vault'?r.name+'中':'F 脱离滑索 · '+r.name;
@@ -120,8 +122,8 @@ function loadProgress(progress) {
  }
 }
 async function ensureSession(){
-  if(!session){$('loading').hidden=false;loadProgress({stage:'prepare'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const {createSession}=await import('./scene.js?v=stream3');
-   session=await createSession({canvas:$('gameCanvas'),initialKnife:knifeCatalog[knifeIndex].id,initialArms:selectedArms||null,onPause:()=>studio?.active?studio.onUnlock():pause(),onHud:updateHud,onFps:updateFps,onProgress:loadProgress,onError:message=>{if(studio?.active)studio.exit();else pause();toast(message)}})}
+  if(!session){$('loading').hidden=false;loadProgress({stage:'prepare'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const {createSession}=await import('./scene.js?v=loot1');
+   session=await createSession({canvas:$('gameCanvas'),initialKnife:knifeCatalog[knifeIndex].id,initialArms:selectedArms||null,canSearch:()=>playing,onPause:()=>studio?.active?studio.onUnlock():pause(),onHud:updateHud,onFps:updateFps,onProgress:loadProgress,onError:message=>{if(studio?.active)studio.exit();else pause();toast(message)}})}
 }
 $('navStudio').onclick=async()=>{
  if(loading||playing||studio?.active)return;
@@ -148,7 +150,7 @@ async function start(){
 }
 $('start').onclick=start;$('mini').width=164;$('mini').height=164;$('miniMap').onclick=pause;$('tacBtn').onclick=pause;
 document.addEventListener('keydown',e=>{
- if(studio?.active||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(studio?.active||session?.searching||e.ctrlKey||e.metaKey||e.altKey)return;
  if(dialog){if(e.key==='Escape')closeDialog();else if(e.key==='Tab'){const focus=[...$('overlay').querySelectorAll('button,select,a[href]')],first=focus[0],last=focus.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}return}
  if(playing&&!e.repeat){if(e.code==='KeyM'||e.code==='KeyP'||e.key==='Escape')pause();else if(e.code==='KeyG')session.inspect();else if(e.code==='KeyK')openDialog('gear')}
  else if(e.code==='KeyP'&&session&&!loading&&!e.repeat)start();

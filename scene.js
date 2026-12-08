@@ -1,7 +1,8 @@
 import * as THREE from './vendor/three.module.js';
-import {createWorld} from './world.js?v=stream3';
+import {createWorld} from './world.js?v=loot1';
 import {loadLocalLights} from './local-lights.js';
-import {createPlayer} from './player.js';
+import {createPlayer} from './player.js?v=loot1';
+import {createContainerSearch} from './container-search.js?v=loot1';
 import {createRideView,createRideAudio} from './ride-view.js';
 import {buildTraversalMeshes} from './traversal.js';
 import {createKnifeView} from './knives.js';
@@ -14,7 +15,7 @@ const renderLevels = [
  {scale:.48, distance:190, detailDistance:24, sceneryScale:.27}
 ];
 
-export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},onProgress=()=>{},initialKnife,initialArms=null}){
+export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},onProgress=()=>{},canSearch=()=>false,initialKnife,initialArms=null}){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,1,.045,1800);
  scene.add(camera);
@@ -51,8 +52,8 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},o
    await Promise.all([traversalArms.setArms(id),knives.setArms(id)]);
    currentArms=id;
  };
- const inspect=()=>{if(!player.state.ride)knives.inspect()};
- const swing=()=>{if(!player.state.ride)knives.swing()};
+ const inspect=()=>{if(!search.open&&!player.state.ride)knives.inspect()};
+ const swing=()=>{if(!search.open&&!player.state.ride)knives.swing()};
  canvas.addEventListener('contextmenu',event=>{if(active)event.preventDefault()});
 
  renderer.autoClear=false;
@@ -65,8 +66,23 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},o
   player.teleport(respawnSpot.position,respawnSpot.yaw);
   visibleLevel=-1;
  }
- const player=createPlayer({camera,canvas,world,onPause,onAction(type){if(type==='swing')swing();else if(type==='respawn')respawn()}});
+ const player=createPlayer({camera,canvas,world,onPause,onUse,onAction(type){if(type==='swing')swing();else if(type==='respawn')respawn()}});
  try{await knives.setKnife(initialKnife);if(initialArms)await setArms(initialArms)}catch(error){player.dispose();world.dispose();sky.geometry.dispose();sky.material.dispose();renderer.dispose();throw error}
+ const search=createContainerSearch(resumeInput=>{
+   player.setInputBlocked(false);
+   if(resumeInput&&active){canvas.focus({preventScroll:true});player.lock();}
+ });
+ function aimedContainer(){return canSearch()&&!search.open ? world.aimedContainer(camera) : null;}
+ function onUse(){
+   const target=aimedContainer();
+   if(!target)return false;
+   player.setInputBlocked(true);
+   thumb.style.transform='';
+   for(const button of document.querySelectorAll('.touch-keys button.on'))button.classList.remove('on');
+   search.show(target);
+   onHud(player.feet,player.state,null,true);
+   return true;
+ }
  function resize(){
   const w=window.innerWidth,h=window.innerHeight;
   const ratio=Math.min(window.devicePixelRatio,1.5,1480/w,Math.sqrt(1380000/(w*h)));
@@ -131,7 +147,7 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},o
   scene.fog.density=THREE.MathUtils.damp(scene.fog.density,1.25/level.distance,4,dt);
   renderer.render(scene,camera);
   if(!follow)drawHands();
-  if(now-lastHud>125){onHud(player.feet,state);lastHud=now}
+  if(now-lastHud>125){onHud(player.feet,state,state.ride?null:aimedContainer(),search.open);lastHud=now}
   frame=requestAnimationFrame(draw);
  }
  function spawn(p){
@@ -169,7 +185,7 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},o
   }
   respawnSpot={position:[x,y+.035,z],yaw};respawn();
  }
- function pause(){knives.setAudioEnabled(false);rideAudio.pause();active=false;cancelAnimationFrame(frame);player.setActive(false);resetFrameStats()}
+ function pause(){knives.setAudioEnabled(false);rideAudio.pause();active=false;cancelAnimationFrame(frame);player.setActive(false);search.dismiss(false);resetFrameStats()}
  function resume(){knives.setAudioEnabled(true);active=true;last=0;visibleLevel=-1;resetFrameStats();resize();player.setActive(true);canvas.focus({preventScroll:true});player.lock();cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
  const touch=(id,fn)=>document.getElementById(id).addEventListener('click',fn);
  touch('touchProne',player.toggleProne);touch('touchUse',player.use);touch('touchJump',player.jump);touch('touchSwing',swing);touch('touchInspect',inspect);
@@ -197,5 +213,6 @@ export async function createSession({canvas,onPause,onHud,onError,onFps=()=>{},o
      updateHands(dt,state);drawHands();
    },
    spawn,resume,pause,respawn,inspect,swing,setKnife:async id=>{await knives.setKnife(id);currentKnife=id},
+   get searching(){return search.open},
    get loadout(){return {knife:currentKnife,arms:currentArms}},setArms};
 }

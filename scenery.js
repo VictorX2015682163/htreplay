@@ -4,7 +4,7 @@ import {WATER_SURFACE} from './surface-material.js?v=surfaces';
 
 const directory = new URL('./assets/world/scenery/', import.meta.url);
 
-export async function loadScenery(group, manifest, bytes, indexCollider, render = true, surfaceMaterial = null, deferTextures = false) {
+export async function loadScenery(group, manifest, bytes, indexCollider, render = true, surfaceMaterial = null, deferTextures = false, registerContainer) {
   const geometries = [], meshes = [], materials = new Map(), textures = new Map();
   const textureLoader = new THREE.TextureLoader();
   const deferred = new Map();
@@ -123,7 +123,7 @@ export async function loadScenery(group, manifest, bytes, indexCollider, render 
       group.add(mesh);
       continue;
     }
-    for (const range of model.instances) {
+    for (const [batch,range] of model.instances.entries()) {
       const matrices = floats(range);
       const mesh = new THREE.InstancedMesh(levels[0],allMaterials[index],matrices.length/16);
       mesh.name = model.name;
@@ -134,6 +134,7 @@ export async function loadScenery(group, manifest, bytes, indexCollider, render 
       mesh.matrixAutoUpdate = false;
       mesh.visible = false;
       group.add(mesh);
+      registerContainer?.(mesh,batch);
       meshes.push({mesh,levels,distance:model.distance ?? Infinity,foliage:model.name.startsWith('SM_TR_')});
     }
   }
@@ -145,7 +146,7 @@ export async function loadScenery(group, manifest, bytes, indexCollider, render 
     const positions = floats(model.p);
     const localBox = new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(positions,3));
     const faces = indices(model);
-    for (const range of model.instances) {
+    for (const [batch,range] of model.instances.entries()) {
       const matrices = floats(range);
       for (let i=0;i<matrices.length;i+=16) {
         const transform = matrices.subarray(i,i+16);
