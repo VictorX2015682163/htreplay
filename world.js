@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.js';
 
-import {createWorldDownloader} from './world-download.js?v=surfaces';
+import {createWorldDownloader} from './world-download.js?v=fast';
 import {loadScenery} from './scenery.js';
-import {loadSurfaceMaterial, readSurfaceAttributes} from './surface-material.js?v=surfaces';
+import {loadSurfaceMaterial, readSurfaceAttributes} from './surface-material.js?v=fast';
 
 const CELL = 80;
 const SAMPLE = 4;

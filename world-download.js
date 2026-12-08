@@ -2,13 +2,13 @@
 // only its current part. Successful parts survive reloads in browser storage.
 const root = new URL('./assets/world/', import.meta.url);
 const CACHE_NAME = 'htreplay-world-parts-v1';
-const PART_TIMEOUT = 30000;
-const RANGE_SIZE = 512 * 1024;
-const CONCURRENCY = 6;
+const PART_TIMEOUT = 60000;
+const MAX_FAILURES = 4;
+const CONCURRENCY = 12;
 
 export async function createWorldDownloader(onProgress = () => {}) {
   const local = root.protocol === 'file:' || ['localhost','127.0.0.1','[::1]'].includes(root.hostname);
-  const manifest = local ? null : await fetch(new URL('pack-parts.json?v=surfaces', root), {signal: AbortSignal.timeout(15000)}).then(response => {
+  const manifest = local ? null : await fetch(new URL('pack-parts.json?v=fast', root), {signal: AbortSignal.timeout(15000)}).then(response => {
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('地图资源清单加载失败');
     return response.json();
@@ -48,7 +48,7 @@ export async function createWorldDownloader(onProgress = () => {}) {
       if (data.byteLength === part.size) {
         progress.set(part.file, part.size);
         completed++;
-        report();
+        report(true);
         return data;
       }
     }
@@ -65,12 +65,13 @@ export async function createWorldDownloader(onProgress = () => {}) {
       const isRetry = failures > 0;
       if (isRetry) retrying++;
       let start = offset;
-      let end = Math.min(start + RANGE_SIZE, data.length) - 1;
+      const end = data.length - 1;
       try {
         if (isRetry) report(true);
         resetTimer();
         const response = await fetch(url, {
-          headers: {Range: 'bytes=' + start + '-' + end},
+          // Stream the whole part normally. Request only the missing bytes after a break.
+          headers: start ? {Range: 'bytes=' + start + '-' + end} : undefined,
           cache: isRetry ? 'reload' : 'default',
           signal: controller.signal
         });
@@ -78,7 +79,6 @@ export async function createWorldDownloader(onProgress = () => {}) {
         if (response.status === 200) {
           // Hosts without byte-range support can still serve the full part.
           start = offset = 0;
-          end = data.length - 1;
           progress.set(part.file, offset);
         } else if (response.status !== 206 ||
                    response.headers.get('Content-Range') !== 'bytes ' + start + '-' + end + '/' + data.length) {
@@ -101,8 +101,8 @@ export async function createWorldDownloader(onProgress = () => {}) {
         // Retain received bytes so an interrupted response resumes at its last byte.
         if (offset === end + 1) offset = start;
         progress.set(part.file, offset);
-        failures = offset > start ? 1 : failures + 1;
-        if (failures >= 4) throw new Error('地图分段下载失败，请检查网络后重试。(' + part.file.split('/').pop() + ')', {cause: error});
+        failures++;
+        if (failures >= MAX_FAILURES) throw new Error('地图分段下载失败，请检查网络后重试。(' + part.file.split('/').pop() + ')', {cause: error});
       } finally {
         clearTimeout(timer);
         controller.abort();
