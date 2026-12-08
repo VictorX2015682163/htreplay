@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
-import {createWorld} from './world.js?v=loot1';
+import {createWorld} from './world.js?v=mapqa1';
 import {loadLocalLights} from './local-lights.js';
-import {createPlayer} from './player.js?v=loot1';
+import {createPlayer} from './player.js?v=mapqa1';
 import {createContainerSearch} from './container-search.js?v=loot1';
 import {createRideView,createRideAudio} from './ride-view.js';
 import {buildTraversalMeshes} from './traversal.js';

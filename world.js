@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.js';
-
 import {createContainerTargets} from './container-targets.js?v=loot1';
-import {createWorldDownloader} from './world-download.js?v=stream3';
-import {loadScenery} from './scenery.js?v=loot1';
+
+import {createWorldDownloader} from './world-download.js?v=mapqa1';
+import {loadScenery} from './scenery.js?v=mapqa1';
 import {loadSurfaceMaterial, readSurfaceAttributes} from './surface-material.js?v=stream3';
 
 const CELL = 80;
@@ -31,7 +31,7 @@ async function geometryStream(name, downloader) {
 export async function loadWorld(scene, onProgress = () => {}) {
   const downloader = await createWorldDownloader(onProgress);
   const loadGeometry = name => geometryStream(name, downloader);
-  const [manifest, distantManifest, full, distant, flights, joins, sceneryManifest, sceneryStream, detailsManifest, detailsStream, surfaces, distantSurfaces, nearMaterial, propManifest, propStream] = await Promise.all([
+  const [manifest, distantManifest, full, distant, flights, joins, sceneryManifest, sceneryStream, detailsManifest, detailsStream, previews, surfaces, distantSurfaces, nearMaterial, propManifest, propStream] = await Promise.all([
     fetchAsset('chunks.json').then(r => r.json()),
     fetchAsset('distant.json').then(r => r.json()),
     loadGeometry('facility.bin.gz'),
@@ -42,12 +42,13 @@ export async function loadWorld(scene, onProgress = () => {}) {
     loadGeometry('scenery/scene.bin.gz'),
     scene ? fetchAsset('scenery/details.json').then(r => r.json()) : [],
     scene ? loadGeometry('scenery/details.bin.gz') : {},
+    scene ? fetchAsset('scenery/texture-previews.json?v=mapqa1').then(r => r.json()).catch(() => null) : null,
     scene ? loadGeometry('surfaces/surface-uv.bin.gz') : null,
     scene ? loadGeometry('surfaces/distant-uv.bin.gz') : null,
     scene ? Promise.all(['surfaces.json','ground-layers.json'].map(name =>
       fetchAsset('surfaces/' + name).then(r => r.json())
     )).then(([layout,layers]) => loadSurfaceMaterial(layout,layers,downloader)) : null,
-    fetchAsset('props.json').then(r => r.json()),
+    fetchAsset('props.json?v=mapqa1').then(r => r.json()),
     loadGeometry('props.bin.gz')
   ]);
   onProgress({stage: 'decode'});
@@ -145,7 +146,7 @@ export async function loadWorld(scene, onProgress = () => {}) {
   const containers = scene ? createContainerTargets() : null;
   const [scenery, details, props] = await Promise.all([
     loadScenery(group, sceneryManifest, sceneryStream.bytes, indexCollider, Boolean(scene), nearMaterial, false, containers?.register),
-    loadScenery(group, {models:detailsManifest,bodies:[]}, detailsStream.bytes, indexCollider, Boolean(scene), nearMaterial, true, containers?.register),
+    loadScenery(group, {models:detailsManifest,bodies:[],previews}, detailsStream.bytes, indexCollider, Boolean(scene), nearMaterial, true, containers?.register),
     loadScenery(group, propManifest, propStream.bytes, indexCollider, Boolean(scene), nearMaterial, false, containers?.register)
   ]);
   scene?.add(group);
@@ -327,8 +328,8 @@ export async function loadWorld(scene, onProgress = () => {}) {
     props.updateVisibility(position, distance, sceneryScale);
     for (const c of chunks) {
       const separation = c.box.distanceToPoint(position);
-      const selected = separation < detailDistance ? c.geometry : c.lowGeometry;
-      c.mesh.visible = Boolean(selected) && separation < distance;
+      const selected = separation < detailDistance ? c.geometry : c.lowGeometry ?? c.geometry;
+      c.mesh.visible = separation < distance;
       if (c.mesh.visible && c.mesh.geometry !== selected) {
         c.mesh.geometry = selected;
       }

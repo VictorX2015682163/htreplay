@@ -7,8 +7,7 @@ const MAX_FAILURES = 4;
 const CONCURRENCY = 12;
 
 export async function createWorldDownloader(onProgress = () => {}) {
-  const local = root.protocol === 'file:' || ['localhost','127.0.0.1','[::1]'].includes(root.hostname);
-  const manifest = local ? null : await fetch(new URL('pack-parts.json?v=stream3', root), {signal: AbortSignal.timeout(15000)}).then(response => {
+  const manifest = root.protocol === 'file:' ? null : await fetch(new URL('pack-parts.json?v=mapqa1', root), {signal: AbortSignal.timeout(15000)}).then(response => {
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('地图资源清单加载失败');
     return response.json();

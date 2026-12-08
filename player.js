@@ -153,9 +153,24 @@ export function createPlayer({camera, canvas, world={}, onAction=()=>{}, onPause
       if(support>y || (support>=y-STEP && velocityY<=0))y=support;
     }
     if(blocked(x,y+.018,z,height)){
-      // Moving out of an existing overlap must remain possible along a seam.
-      const depth=world.contact?.(x,y+.018,z,height,RADIUS).depth ?? 1;
-      if(!lastClearance || depth>=lastClearance-.0001)return false;
+      const currentY=feet.y;
+      let alternateY=-Infinity;
+      if(y<currentY){
+        // Keep the capsule above the lip until it has cleared the landing.
+        alternateY=currentY;
+      }else if(grounded){
+        // At a riser, the tread can lie just beyond the capsule's leading edge.
+        const reach=RADIUS+.03;
+        const tread=floor(x+dx/distance*reach,z+dz/distance*reach,currentY+STEP,false);
+        if(tread>Math.max(y,currentY+.025))alternateY=tread;
+      }
+      if(Number.isFinite(alternateY) && !blocked(x,alternateY+.018,z,height)){
+        y=alternateY;
+      }else{
+        // Moving out of an existing overlap must remain possible along a seam.
+        const depth=world.contact?.(x,y+.018,z,height,RADIUS).depth ?? 1;
+        if(!lastClearance || depth>=lastClearance-.0001)return false;
+      }
     }
     feet.x=x;feet.y=y;feet.z=z;return true;
   }
