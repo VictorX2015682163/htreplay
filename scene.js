@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import {createWorld} from './world.js?v=loot3';
+import {createWorld} from './world.js?v=loot4';
 import {loadLocalLights} from './local-lights.js';
 import {createPlayer} from './player.js?v=loot2';
 import {createContainerSearch} from './container-search.js?v=loot3';

@@ -4,7 +4,7 @@ const root = new URL('./assets/world/', import.meta.url);
 const CACHE_NAME = 'htreplay-world-parts-v3';
 const PART_TIMEOUT = 60000;
 const MAX_FAILURES = 4;
-const CONCURRENCY = 12;
+const CONCURRENCY = 6;
 
 export async function createWorldDownloader(onProgress = () => {}) {
   const manifest = root.protocol === 'file:' ? null : await fetch(new URL('pack-parts.json?v=mapqa1', root), {signal: AbortSignal.timeout(15000)}).then(response => {

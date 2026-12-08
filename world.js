@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.js';
 import {createContainerTargets} from './container-targets.js?v=loot3';
 import {placeOfficialContainers} from './container-models.js?v=loot3';
 
-import {createWorldDownloader} from './world-download.js?v=mapqa1';
+import {createWorldDownloader} from './world-download.js?v=loot4';
 import {loadScenery} from './scenery.js?v=mapqa1';
 import {loadSurfaceMaterial, readSurfaceAttributes} from './surface-material.js?v=stream3';
 
@@ -14,9 +14,17 @@ const bounds = { minX: -3020, maxX: 1012, minZ: -1498, maxZ: 2534 };
 
 
 async function fetchAsset(name) {
-  const response = await fetch(new URL('./assets/world/' + name, import.meta.url), {signal: AbortSignal.timeout(45000)});
-  if (!response.ok) throw new Error('地图资源加载失败 (' + response.status + ')');
-  return response;
+  const url = new URL('./assets/world/' + name, import.meta.url);
+  for (let attempt=0; attempt<3; attempt++) {
+    try {
+      const response=await fetch(url,{signal:AbortSignal.timeout(45000)});
+      if (!response.ok) throw new Error('HTTP '+response.status);
+      return await response.json();
+    } catch(error) {
+      if (attempt===2) throw new Error('地图索引加载失败（'+url.pathname.split('/').at(-1)+'）',{cause:error});
+      await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
+    }
+  }
 }
 
 async function geometryStream(name, downloader) {
@@ -30,26 +38,25 @@ async function geometryStream(name, downloader) {
 
 // Each chunk contains original UE scene meshes placed in metre coordinates.
 export async function loadWorld(scene, onProgress = () => {}) {
+  const [manifest,distantManifest,flights,joins,sceneryManifest,detailsManifest,previews,layout,layers,propManifest] = await Promise.all([
+    fetchAsset('chunks.json'),fetchAsset('distant.json'),
+    fetchAsset('stair-flights.json'),fetchAsset('ground-joins.json'),
+    fetchAsset('scenery/scene.json'),scene ? fetchAsset('scenery/details.json') : [],
+    scene ? fetchAsset('scenery/texture-previews.json?v=mapqa1').catch(() => null) : null,
+    scene ? fetchAsset('surfaces/surfaces.json') : null,
+    scene ? fetchAsset('surfaces/ground-layers.json') : null,
+    fetchAsset('props.json?v=mapqa1')
+  ]);
   const downloader = await createWorldDownloader(onProgress);
   const loadGeometry = name => geometryStream(name, downloader);
-  const [manifest, distantManifest, full, distant, flights, joins, sceneryManifest, sceneryStream, detailsManifest, detailsStream, previews, surfaces, distantSurfaces, nearMaterial, propManifest, propStream] = await Promise.all([
-    fetchAsset('chunks.json').then(r => r.json()),
-    fetchAsset('distant.json').then(r => r.json()),
+  const [full,distant,sceneryStream,detailsStream,surfaces,distantSurfaces,nearMaterial,propStream] = await Promise.all([
     loadGeometry('facility.bin.gz'),
     loadGeometry('distant.bin.gz'),
-    fetchAsset('stair-flights.json').then(r => r.json()),
-    fetchAsset('ground-joins.json').then(r => r.json()),
-    fetchAsset('scenery/scene.json').then(r => r.json()),
     loadGeometry('scenery/scene.bin.gz'),
-    scene ? fetchAsset('scenery/details.json').then(r => r.json()) : [],
     scene ? loadGeometry('scenery/details.bin.gz') : {},
-    scene ? fetchAsset('scenery/texture-previews.json?v=mapqa1').then(r => r.json()).catch(() => null) : null,
     scene ? loadGeometry('surfaces/surface-uv.bin.gz') : null,
     scene ? loadGeometry('surfaces/distant-uv.bin.gz') : null,
-    scene ? Promise.all(['surfaces.json','ground-layers.json'].map(name =>
-      fetchAsset('surfaces/' + name).then(r => r.json())
-    )).then(([layout,layers]) => loadSurfaceMaterial(layout,layers,downloader)) : null,
-    fetchAsset('props.json?v=mapqa1').then(r => r.json()),
+    scene ? loadSurfaceMaterial(layout,layers,downloader) : null,
     loadGeometry('props.bin.gz')
   ]);
   onProgress({stage: 'decode'});
