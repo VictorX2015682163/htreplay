@@ -1,14 +1,14 @@
 // Download independent, content-addressed parts so a failed connection retries
 // only its current part. Successful parts survive reloads in browser storage.
 const root = new URL('./assets/world/', import.meta.url);
-const CACHE_NAME = 'htreplay-world-parts-v1';
+const CACHE_NAME = 'htreplay-world-parts-v3';
 const PART_TIMEOUT = 60000;
 const MAX_FAILURES = 4;
 const CONCURRENCY = 12;
 
 export async function createWorldDownloader(onProgress = () => {}) {
   const local = root.protocol === 'file:' || ['localhost','127.0.0.1','[::1]'].includes(root.hostname);
-  const manifest = local ? null : await fetch(new URL('pack-parts.json?v=fast', root), {signal: AbortSignal.timeout(15000)}).then(response => {
+  const manifest = local ? null : await fetch(new URL('pack-parts.json?v=stream3', root), {signal: AbortSignal.timeout(15000)}).then(response => {
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('地图资源清单加载失败');
     return response.json();
@@ -72,7 +72,7 @@ export async function createWorldDownloader(onProgress = () => {}) {
         const response = await fetch(url, {
           // Stream the whole part normally. Request only the missing bytes after a break.
           headers: start ? {Range: 'bytes=' + start + '-' + end} : undefined,
-          cache: isRetry ? 'reload' : 'default',
+          cache: isRetry ? 'reload' : 'no-store',
           signal: controller.signal
         });
         if (!response.ok) throw new Error('HTTP ' + response.status);

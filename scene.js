@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import {createWorld} from './world.js?v=fast';
+import {createWorld} from './world.js?v=stream3';
 import {loadLocalLights} from './local-lights.js';
 import {createPlayer} from './player.js';
 import {createRideView,createRideAudio} from './ride-view.js';
